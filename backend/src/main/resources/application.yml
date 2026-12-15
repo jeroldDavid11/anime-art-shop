@@ -1,0 +1,67 @@
+# All settings can be overridden with environment variables (see docker-compose.yml / .env).
+server:
+  port: 8080
+  forward-headers-strategy: framework     # trust X-Forwarded-* from nginx (real buyer IP, https)
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        name: SHOPSESSION
+        http-only: true
+        same-site: strict                 # protects admin actions from other sites (CSRF)
+
+spring:
+  application:
+    name: anime-art-shop
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/artshop}
+    username: ${DB_USER:artshop}
+    password: ${DB_PASSWORD:artshop-dev-password}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate                  # tables come from Flyway, Hibernate only checks them
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 300MB
+      max-request-size: 1GB
+  mail:
+    host: ${SMTP_HOST:}                   # empty = test outbox (emails saved, not sent)
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASS:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: true
+      mail.smtp.ssl.enable: ${SMTP_SECURE:false}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 15000
+
+app:
+  shop-name: ${SHOP_NAME:My Anime Art Shop}
+  artist-name: ${ARTIST_NAME:Jerold David L. Caballero}
+  base-url: ${BASE_URL:http://localhost:3000}
+  admin-password: ${ADMIN_PASSWORD:change-me-please}       # first-time / emergency password
+  reset-admin-password: ${RESET_ADMIN_PASSWORD:false}       # true = go back to ADMIN_PASSWORD (forgot password)
+  contact-email: ${CONTACT_EMAIL:}                          # shown on Terms / Privacy / Refund pages
+  link-days: ${DOWNLOAD_LINK_DAYS:7}
+  timezone: ${TIMEZONE:Asia/Manila}
+  storage-dir: ${STORAGE_DIR:./storage}
+  mail-from: ${MAIL_FROM:}
+  sample-data: ${SAMPLE_DATA:false}       # true = fill the shop with test data on startup
+  default-country: ${DEFAULT_COUNTRY:PH}  # when the visitor's country is unknown
+  country-header: ${COUNTRY_HEADER:CF-IPCountry}  # Cloudflare adds this header with the visitor's country
+  paymongo:
+    secret-key: ${PAYMONGO_SECRET_KEY:}   # empty = mock checkout
+    webhook-secret: ${PAYMONGO_WEBHOOK_SECRET:}
+    methods: ${PAYMONGO_METHODS:gcash,paymaya,card}
+  paypal:
+    client-id: ${PAYPAL_CLIENT_ID:}       # empty = mock PayPal checkout (only while PayMongo is also in mock mode)
+    client-secret: ${PAYPAL_CLIENT_SECRET:}
+    mode: ${PAYPAL_MODE:sandbox}          # sandbox (test) or live
+
+logging:
+  level:
+    org.hibernate.orm.deprecation: error

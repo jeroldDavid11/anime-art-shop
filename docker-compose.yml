@@ -1,0 +1,101 @@
+# Start everything:   docker compose up -d --build
+#
+#   Shop + admin ........ http://localhost:3000          (admin: /admin)
+#   Database viewer ..... http://localhost:8081          (Adminer: browse tables, run SQL)
+#   Test inbox .......... http://localhost:8025          (every email the shop sends lands here)
+#
+# Settings come from .env (copy .env.example to .env first).
+
+services:
+  frontend:
+    build: ./frontend
+    container_name: artshop-frontend
+    ports:
+      - "${APP_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: artshop-backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/artshop
+      DB_USER: artshop
+      DB_PASSWORD: ${DB_PASSWORD:-artshop-dev-password}
+      SHOP_NAME: ${SHOP_NAME:-My Anime Art Shop}
+      ARTIST_NAME: ${ARTIST_NAME:-Jerold David L. Caballero}
+      BASE_URL: ${BASE_URL:-http://localhost:3000}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-please}
+      # true = forgot the password you set in Admin > Settings: go back to ADMIN_PASSWORD
+      RESET_ADMIN_PASSWORD: ${RESET_ADMIN_PASSWORD:-false}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      DOWNLOAD_LINK_DAYS: ${DOWNLOAD_LINK_DAYS:-7}
+      TIMEZONE: ${TIMEZONE:-Asia/Manila}
+      # Test data (designs + orders in every status) added automatically on startup. Set false for the real shop.
+      SAMPLE_DATA: ${SAMPLE_DATA:-true}
+      # Payments: empty key = mock checkout. Add test keys to .env to try PayMongo.
+      PAYMONGO_SECRET_KEY: ${PAYMONGO_SECRET_KEY:-}
+      PAYMONGO_WEBHOOK_SECRET: ${PAYMONGO_WEBHOOK_SECRET:-}
+      PAYMONGO_METHODS: ${PAYMONGO_METHODS:-gcash,paymaya,card}
+      # PayPal for international buyers. Empty = mock PayPal (only while PayMongo is also mock).
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+      PAYPAL_MODE: ${PAYPAL_MODE:-sandbox}
+      # Country when unknown (e.g. on your computer). Behind Cloudflare the real country is detected.
+      DEFAULT_COUNTRY: ${DEFAULT_COUNTRY:-PH}
+      # Emails go to the Mailpit test inbox (nothing reaches real people).
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: ${MAIL_FROM:-Anime Art Shop <shop@example.test>}
+    volumes:
+      - art-files:/app/storage            # private art files + previews
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    container_name: artshop-db
+    environment:
+      POSTGRES_DB: artshop
+      POSTGRES_USER: artshop
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-artshop-dev-password}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"  # only your computer can connect (for your IDE)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U artshop -d artshop"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Database viewer. Log in with: System PostgreSQL, Server db, User artshop, Password = DB_PASSWORD, Database artshop
+  adminer:
+    image: adminer
+    container_name: artshop-adminer
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:${DB_VIEWER_PORT:-8081}:8080"
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  # Fake email server + inbox
+  mailpit:
+    image: axllent/mailpit
+    container_name: artshop-mailpit
+    ports:
+      - "127.0.0.1:${MAIL_UI_PORT:-8025}:8025"
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  art-files:

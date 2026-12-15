@@ -1,0 +1,9 @@
+# Shop pages can be indexed. Private pages are not.
+User-agent: *
+Disallow: /admin
+Disallow: /api/
+Disallow: /download/
+Disallow: /order/
+Disallow: /mock-checkout/
+Disallow: /find-order
+Allow: /
